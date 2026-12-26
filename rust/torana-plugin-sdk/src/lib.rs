@@ -1708,7 +1708,23 @@ fn valid_suggestion_token(value: &str, max: usize) -> bool {
 }
 
 fn valid_suggestion_text(value: &str, max: usize) -> bool {
-    !value.trim().is_empty() && value.chars().count() <= max && !value.chars().any(char::is_control)
+    !value.trim().is_empty()
+        && value.chars().count() <= max
+        && !value.chars().any(suggestion_display_control)
+}
+
+fn suggestion_display_control(c: char) -> bool {
+    // Rust exposes Cc via is_control. Mirror Go's Unicode 17.0 Cf, Zl, and Zp
+    // tables here so plugins need no Unicode database dependency in WASM.
+    c.is_control()
+        || matches!(c,
+            '\u{ad}' | '\u{600}'..='\u{605}' | '\u{61c}' | '\u{6dd}' | '\u{70f}'
+            | '\u{890}'..='\u{891}' | '\u{8e2}' | '\u{180e}' | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2064}' | '\u{2066}'..='\u{206f}'
+            | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{110bd}' | '\u{110cd}'
+            | '\u{13430}'..='\u{1343f}' | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}' | '\u{e0001}' | '\u{e0020}'..='\u{e007f}'
+        )
 }
 
 fn valid_http_headers(headers: &[pbv1::HttpHeader]) -> bool {
@@ -3169,6 +3185,34 @@ mod tests {
             suggest(bad_suggestion),
             Err(HostCallError::Protocol(_))
         ));
+    }
+
+    #[test]
+    fn suggestion_text_rejects_formatting_and_separators() {
+        let valid = pbv1::SuggestArgs {
+            kind: "model_switch".into(),
+            dedupe_key: "upgrade".into(),
+            title: "Prüfen 世界 🚀".into(),
+            body: "Try another model.".into(),
+            actions: vec![pbv1::SuggestAction {
+                id: "accept".into(),
+                label: "Switch".into(),
+            }],
+            ..Default::default()
+        };
+        let check = |args: &pbv1::SuggestArgs| {
+            validate_host_arguments("env.suggest", &args.encode_to_vec())
+        };
+        assert!(check(&valid).is_ok());
+        let mut cases = vec![valid; 5];
+        cases[0].title = "Switch\u{202e}model".into();
+        cases[1].body = "Switch\u{200b}model".into();
+        cases[2].actions[0].label = "Switch\u{2028}model".into();
+        cases[3].harness_target_model = Some("model\u{2029}other".into());
+        cases[4].body = "Switch\u{e0020}model".into();
+        for args in cases {
+            assert!(matches!(check(&args), Err(HostCallError::Protocol(_))));
+        }
     }
 
     #[test]

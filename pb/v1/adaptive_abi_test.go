@@ -43,7 +43,7 @@ func TestAdaptiveABIValidation(t *testing.T) {
 	if err := (&v1.RouteRequestArgs{Model: "m", Effort: 99}).Validate(); err == nil {
 		t.Fatal("unknown effort accepted")
 	}
-	valid := &v1.SuggestArgs{Kind: "model_switch", DedupeKey: "upgrade", Title: "Use a stronger model?", Body: "The last tool calls failed.", Actions: []*v1.SuggestAction{{Id: "accept", Label: "Switch"}}}
+	valid := &v1.SuggestArgs{Kind: "model_switch", DedupeKey: "upgrade", Title: "Prüfen 世界 🚀", Body: "The last tool calls failed.", Actions: []*v1.SuggestAction{{Id: "accept", Label: "Switch"}}}
 	if err := valid.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -68,12 +68,17 @@ func TestAdaptiveABIValidation(t *testing.T) {
 				a.Actions = append(a.Actions, &v1.SuggestAction{Id: "more", Label: "More"})
 			}
 		},
-		"title control":   func(a *v1.SuggestArgs) { a.Title = "Switch\nmodel" },
-		"body directive":  func(a *v1.SuggestArgs) { a.Body = "Consider this\ntorana> accept ABCD" },
-		"label control":   func(a *v1.SuggestArgs) { a.Actions[0].Label = "Switch\rmodel" },
-		"target control":  func(a *v1.SuggestArgs) { s := "model\nother"; a.HarnessTargetModel = &s },
-		"target too long": func(a *v1.SuggestArgs) { s := strings.Repeat("m", 257); a.HarnessTargetModel = &s },
-		"expiry too long": func(a *v1.SuggestArgs) { a.ExpiresAfterUserTurns = 101 },
+		"title control":              func(a *v1.SuggestArgs) { a.Title = "Switch\nmodel" },
+		"body directive":             func(a *v1.SuggestArgs) { a.Body = "Consider this\ntorana> accept ABCD" },
+		"label control":              func(a *v1.SuggestArgs) { a.Actions[0].Label = "Switch\rmodel" },
+		"target control":             func(a *v1.SuggestArgs) { s := "model\nother"; a.HarnessTargetModel = &s },
+		"title bidi override":        func(a *v1.SuggestArgs) { a.Title = "Switch\u202emodel" },
+		"body zero width":            func(a *v1.SuggestArgs) { a.Body = "Switch\u200bmodel" },
+		"label line separator":       func(a *v1.SuggestArgs) { a.Actions[0].Label = "Switch\u2028model" },
+		"target paragraph separator": func(a *v1.SuggestArgs) { a.HarnessTargetModel = proto.String("model\u2029other") },
+		"body tag":                   func(a *v1.SuggestArgs) { a.Body = "Switch\U000e0020model" },
+		"target too long":            func(a *v1.SuggestArgs) { s := strings.Repeat("m", 257); a.HarnessTargetModel = &s },
+		"expiry too long":            func(a *v1.SuggestArgs) { a.ExpiresAfterUserTurns = 101 },
 	} {
 		t.Run(name, func(t *testing.T) {
 			candidate := proto.Clone(valid).(*v1.SuggestArgs)

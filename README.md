@@ -42,10 +42,14 @@ For optional JSON operations exposed to agents, see
 
 ## Compatibility
 
-SDK **v0.6.1** implements ABI major **1**, contract revision **1**. SDK package
+SDK **v0.7.2** implements ABI major **1**, contract revision **1**. SDK package
 versions and Edge releases are separate. Use the SDK version documented by
 your target host. Go uses the module tag, and Rust uses the matching crate
 release.
+
+**v0.7.2** rejects Unicode control, format, line separator and paragraph
+separator characters in suggestion text in both SDKs. Go test requests
+retain the configured conversation ID across related hooks. The ABI is unchanged.
 
 **v0.7.0** adds typed suggestion and declared-model-capability
 calls plus optional route effort. Those calls require a host that implements
