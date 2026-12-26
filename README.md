@@ -44,8 +44,9 @@ For optional JSON operations exposed to agents, see
 
 SDK **v0.7.2** implements ABI major **1**, contract revision **1**. SDK package
 versions and Edge releases are separate. Use the SDK version documented by
-your target host. Go uses the module tag, and Rust uses the matching crate
-release.
+your target host. Go uses the module tag. The initial Rust upload to crates.io
+failed for v0.7.2. The [Rust setup](rust/torana-plugin-sdk/README.md) pins the
+same release by its immutable GitHub commit.
 
 **v0.7.2** rejects Unicode control, format, line separator and paragraph
 separator characters in suggestion text in both SDKs. Go test requests

@@ -849,11 +849,12 @@ implements the typed `Plugin` trait and declares its exact hook bitmap with
 `export_plugin_v1!`; the macro exports `abi_version`, `supported_hooks`, and
 `run_hook`.
 
-Pin the released SDK version so builds stay reproducible:
+The initial crates.io upload for SDK v0.7.2 failed. Use the exact GitHub
+release commit below and keep the generated `Cargo.lock` in your project.
 
 ```toml
 [dependencies]
-torana-plugin-sdk = "=0.7.2"
+torana-plugin-sdk = { version = "=0.7.2", git = "https://github.com/torana-edge/torana-plugin-sdk", rev = "c07c823029a5a7f8c07e330181c52a4f844f585e" }
 ```
 
 ```rust

@@ -7,16 +7,16 @@ SDK handle WASM memory, protobuf framing and classified host-call errors.
 Start with [your first plugin](../../docs/FIRST_PLUGIN.md). Rust 1.85+,
 `protoc`, and the `wasm32-wasip1` target are required.
 
+The initial crates.io upload for SDK v0.7.2 failed. Use the exact GitHub
+release commit below and keep the generated `Cargo.lock` in your project.
+
 ```toml
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-torana-plugin-sdk = "=0.7.2"
+torana-plugin-sdk = { version = "=0.7.2", git = "https://github.com/torana-edge/torana-plugin-sdk", rev = "c07c823029a5a7f8c07e330181c52a4f844f585e" }
 ```
-
-Keep the exact version and your reviewed Cargo.lock so plugin builds remain
-reproducible.
 
 ```rust
 use torana_plugin_sdk::{export_plugin_v1, pbv1, Plugin, RequestResult, HOOK_BEFORE_REQUEST};
