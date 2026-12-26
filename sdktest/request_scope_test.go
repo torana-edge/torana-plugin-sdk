@@ -1,13 +1,82 @@
 package sdktest
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
 	"time"
 
 	sdk "github.com/torana-edge/torana-plugin-sdk"
+	pbv1 "github.com/torana-edge/torana-plugin-sdk/pb/v1"
 )
+
+func TestRequestExecutionIdentityAcrossHooks(t *testing.T) {
+	Reset()
+	defer Reset()
+	h := New(t).SetConversationID("first")
+	first := h.NewRequest()
+	h.SetConversationID("second")
+	second := h.NewRequest()
+	h.SetConversationID("")
+
+	wantID, wantConversation := first.requestID, "first"
+	check := func(ctx context.Context) error {
+		info := sdk.Execution(ctx)
+		if sdk.RequestID(ctx) != wantID || info == nil || info.GetConversationId() != wantConversation {
+			return fmt.Errorf("got request %d, execution %v, want request %d, conversation %q", sdk.RequestID(ctx), info, wantID, wantConversation)
+		}
+		return nil
+	}
+	sdk.OnBeforeRequest(func(ctx context.Context, _ *pbv1.ChatRequest) (sdk.RequestResult, error) {
+		return sdk.PassRequest(), check(ctx)
+	})
+	sdk.OnStreamChunk(func(ctx context.Context, _ *pbv1.StreamEvent) (sdk.StreamResult, error) {
+		return sdk.PassEvent(), check(ctx)
+	})
+	sdk.OnAfterResponse(func(ctx context.Context, _ *pbv1.ChatResponse, _ bool) (sdk.ResponseResult, error) {
+		return sdk.PassResponse(), check(ctx)
+	})
+	sdk.OnHTTPRequest(func(ctx context.Context, _ *pbv1.HttpRequest) (sdk.HTTPResult, error) {
+		return sdk.PassHTTP(), check(ctx)
+	})
+	sdk.OnTick(func(ctx context.Context, _ *pbv1.TickRequest) (sdk.TickResult, error) {
+		return sdk.TickIdle(), check(ctx)
+	})
+	if err := first.BeforeRequest(&pbv1.ChatRequest{}).Err; err != nil {
+		t.Error(err)
+	}
+	if err := first.StreamChunk(&pbv1.StreamEvent{Event: &pbv1.StreamEvent_TextDelta{TextDelta: "hi"}}).Err; err != nil {
+		t.Error(err)
+	}
+	if err := first.AfterResponse(&pbv1.ChatResponse{}, false).Err; err != nil {
+		t.Error(err)
+	}
+	wantID, wantConversation = second.requestID, "second"
+	if err := second.AfterResponse(&pbv1.ChatResponse{}, true).Err; err != nil {
+		t.Error(err)
+	}
+	if err := second.HTTPRequest(&pbv1.HttpRequest{Method: "GET", Path: "/"}).Err; err != nil {
+		t.Error(err)
+	}
+	if err := second.Tick(&pbv1.TickRequest{}).Err; err != nil {
+		t.Error(err)
+	}
+}
+
+func TestAfterResponseWithoutConversationIdentity(t *testing.T) {
+	Reset()
+	defer Reset()
+	sdk.OnAfterResponse(func(ctx context.Context, _ *pbv1.ChatResponse, _ bool) (sdk.ResponseResult, error) {
+		if info := sdk.Execution(ctx); info == nil || info.ConversationId != nil {
+			t.Errorf("expected execution with no conversation identity, got %v", info)
+		}
+		return sdk.PassResponse(), nil
+	})
+	if err := New(t).SetConversationID("").AfterResponse(&pbv1.ChatResponse{}, true).Err; err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestRequestMetadataIsScopedToExplicitRequest(t *testing.T) {
 	h := New(t)

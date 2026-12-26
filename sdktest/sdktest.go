@@ -190,8 +190,9 @@ func New(t testing.TB) *Harness {
 	return h
 }
 
-// SetConversationID sets the stable conversation identity reported to request
-// hooks. It is useful for testing durable state isolation and resumed sessions.
+// SetConversationID sets the conversation identity captured by subsequent
+// NewRequest calls and harness dispatches. Existing requests keep their identity
+// across hooks. Use an empty string to simulate an unbound request.
 func (h *Harness) SetConversationID(id string) *Harness {
 	h.mu.Lock()
 	defer h.mu.Unlock()

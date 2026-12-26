@@ -21,6 +21,7 @@ var nextRequestID atomic.Uint64
 type Request struct {
 	h              *Harness
 	requestID      uint64
+	conversationID string
 	meta           map[string]string
 	calls          []HostCallEntry
 	accepted       []HostCallEntry
@@ -30,7 +31,14 @@ type Request struct {
 // NewRequest starts an explicit request scope for a related hook chain.
 func (h *Harness) NewRequest() *Request {
 	h.t.Helper()
-	return &Request{h: h, requestID: nextRequestID.Add(1), meta: make(map[string]string)}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return &Request{
+		h:              h,
+		requestID:      nextRequestID.Add(1),
+		conversationID: h.conversationID,
+		meta:           make(map[string]string),
+	}
 }
 
 func (r *Request) with(fn func()) {
@@ -51,6 +59,12 @@ func (r *Request) with(fn func()) {
 
 // dispatch mirrors one host invocation, including outcome rollback on traps.
 func (r *Request) dispatch(in *pbv1.HookInput, hook string) (raw []byte, err error) {
+	// Edge supplies a fresh execution snapshot on every hook. An unbound
+	// request still has a snapshot, with the optional identity absent.
+	in.Execution = &pbv1.ExecutionInfo{}
+	if r.conversationID != "" {
+		in.Execution.ConversationId = proto.String(r.conversationID)
+	}
 	r.with(func() {
 		previous := r.invocationHook
 		r.invocationHook = hook
@@ -213,7 +227,6 @@ func (r *Request) BeforeRequest(req *pbv1.ChatRequest) RequestResult {
 	in := &pbv1.HookInput{
 		ContractRevision: sdk.ContractRevision,
 		RequestId:        r.requestID,
-		Execution:        &pbv1.ExecutionInfo{ConversationId: proto.String(h.conversationID)},
 		Payload:          &pbv1.HookInput_ChatRequest{ChatRequest: req},
 	}
 	raw, err := r.dispatch(in, "run_before_request")

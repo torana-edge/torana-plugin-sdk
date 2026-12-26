@@ -49,7 +49,7 @@ go mod init github.com/your-org/my-custom-plugin
 2. Fetch the standalone Torana plugin SDK:
 
 ```bash
-go get github.com/torana-edge/torana-plugin-sdk@v0.6.1
+go get github.com/torana-edge/torana-plugin-sdk@v0.7.2
 ```
 
 > **Note**: The SDK repository contains the ABI, helpers, templates, and
@@ -853,7 +853,7 @@ Pin the released SDK version so builds stay reproducible:
 
 ```toml
 [dependencies]
-torana-plugin-sdk = "=0.6.1"
+torana-plugin-sdk = "=0.7.2"
 ```
 
 ```rust
@@ -898,6 +898,10 @@ Run `scripts/check-doc-examples.sh` after changing the example code or SDK surfa
 Use the `sdktest` package. It runs your hooks in-process, so an ordinary
 `go test ./...` exercises the code the host actually calls — no proxy, no WASM
 toolchain, no sibling checkout.
+
+Set the conversation identity with `h.SetConversationID(id)` before calling
+`h.NewRequest()`. That request keeps its identity across hooks even if you
+change the harness setting later. Use an empty string for an unbound request.
 
 Native tests and the compiled Go guest share the same `DispatchHook`
 implementation and config helpers. `PluginConfig` returns raw JSON and an
